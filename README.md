@@ -311,7 +311,7 @@ It's always best to fully erase and re-flash when upgrading the version of the f
 
 | Date       | Release Notes    |
 | ---------- | ---------------- |
-| 2026.12.05 | [`posix_tz`](https://github.com/trip5/esphome-posix-tz) component fixes POSIX and NTP changeability ([aquarat](https://github.com/aquarat) nudged me to do it) |
+| 2026.12.05 | [`posix_tz`](https://github.com/trip5/esphome-posix-tz) component fixes POSIX and NTP changeability - thanks, [aquarat](https://github.com/aquarat) for the nudge! |
 | 2026.04.11 | Non-HA versions: ehDP component updated, Weather component updated and fixed (retries) |
 | 2026.04.08 | Non-HA versions: ehDP fixed, both time zones changeable in UI, Weather Temperature options added, Time Zone Offset completely removed (which affects all files) |
 | 2026.03.24 | Added ehDP to non-HA versions. Get [eh Device Scanner](https://github.com/trip5/eh-Device-Scanner) to use it. |
@@ -355,9 +355,9 @@ Some RTTTL tunes: https://picaxe.com/rtttl-ringtones-for-tune-command/
 
 Here is a good previewer: https://rtttl.com/tools/player
 
-ESPHome uses strict RTTTL parsing: '<note><octave>[dot]' so if your tune is being cut short, check the notes with dots and fix as follows:
+ESPHome uses strict RTTTL parsing: `<note><octave>[dot]` so if your tune is being cut short, check the notes with dots and fix as follows:
 
-| Incorrect | Fix     | ... |
+| Incorrect | Fix     | Why |
 | :-------: | :-----: | --- |
 | `a#.`     | `a#5.`  | octave omitted, read `o=?` at the front for the correct number to insert (this was `o=5`) |
 | `a.`      | `a5.`   | same |
