@@ -381,9 +381,7 @@ web_server:
 
 ota:
   - platform: esphome
-    encryption:
-    # Prefer to use a password?  Uncomment/edit the next line and remove the above line
-    # password: !secret ota_password
+    password: !secret ota_password
     on_begin:
       then:
         - lambda: |-
