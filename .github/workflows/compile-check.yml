@@ -1,0 +1,153 @@
+name: Compile check
+
+# Compiles every root-level YAML against a chosen ESPHome (latest by default) on pushes to main, on
+# pull requests, and weekly. A failed run opens a GitHub issue, or comments on the open one, which is
+# what sends the notification email. Nothing is released or flashed from here.
+#
+# posix_tz is not in this repository: it is a git source in the YAMLs, so what gets compiled is the
+# published component and not a copy that can drift.
+#
+# The configurations are discovered, not hardcoded, so a locally derived variant that gets committed
+# (for example EHLClock-303.yaml) is checked automatically. This workflow never runs yaml-derive.py:
+# the derivations are made locally, exactly as they are for the release build.
+#
+# NOTE: this file belongs in .github/workflows/compile-check.yml in the real repository.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "*.yaml"
+      - "language_filters/**"
+      - ".github/workflows/compile-check.yml"
+  pull_request:
+    paths:
+      - "*.yaml"
+      - "language_filters/**"
+      - ".github/workflows/compile-check.yml"
+  schedule:
+    - cron: "23 5 * * 1" # Mondays 05:23 UTC
+  workflow_dispatch:
+    inputs:
+      esphome_version:
+        description: "ESPHome version to test, e.g. 2026.11.2 (leave blank for latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: compile-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  discover:
+    name: Discover configurations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      yamls: ${{ steps.list.outputs.yamls }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: List root-level configurations
+        id: list
+        run: |
+          # secrets.yaml holds credentials, not a firmware configuration, so it is excluded.
+          # Anything else at the repo root is built, which means a committed derived variant
+          # needs no change here.
+          YAMLS=$(ls -1 *.yaml | grep -v '^secrets\.yaml$' | sed 's/\.yaml$//' | python -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          echo "yamls=${YAMLS}" >> "$GITHUB_OUTPUT"
+          echo "Configurations: ${YAMLS}"
+
+  compile:
+    name: ${{ matrix.yaml }}
+    needs: [ discover ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        yaml: ${{ fromJSON(needs.discover.outputs.yamls) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install ESPHome
+        id: esphome
+        run: |
+          VERSION="${{ github.event.inputs.esphome_version }}"
+          if [ -n "$VERSION" ]; then
+            pip install "esphome==$VERSION"
+          else
+            pip install esphome
+          fi
+          echo "version=$(esphome version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          esphome version
+
+      - name: Prepare build directory (dummy secrets)
+        run: |
+          mkdir -p build
+          cp "${{ matrix.yaml }}.yaml" build/
+          {
+            echo 'wifi_ssid: "ci"'
+            echo 'wifi_password: "ci-password"'
+            echo 'ap_password: "ci-password"'
+            echo "encryption_key: \"$(head -c 32 /dev/urandom | base64)\""
+          } > build/secrets.yaml
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/esphome
+          key: esphome-${{ steps.esphome.outputs.version }}-${{ matrix.yaml }}-${{ hashFiles('*.yaml', 'language_filters/**') }}
+          restore-keys: esphome-${{ steps.esphome.outputs.version }}-
+
+      - name: Compile
+        run: esphome compile "build/${{ matrix.yaml }}.yaml"
+
+  report:
+    name: Report failure
+    needs: [ compile ]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPILE: ${{ needs.compile.result }}
+          REQUESTED_VERSION: ${{ github.event.inputs.esphome_version }}
+        run: |
+          VERSION="${REQUESTED_VERSION:-latest}"
+          TITLE="Compile check failed against ESPHome ${VERSION}"
+          BODY=$(cat <<EOF
+          The compile check failed. Nothing should be released or flashed until this is fixed.
+
+          - ESPHome: \`${VERSION}\`
+          - Trigger: \`${GITHUB_EVENT_NAME}\` on \`${GITHUB_REF_NAME}\`
+          - Compile job: \`${COMPILE}\`
+          - Run log: ${RUN_URL}
+
+          Usual causes, in the order worth checking:
+
+          1. An ESPHome release removed or renamed an API used by the YAML lambdas.
+          2. \`posix_tz\` changed and the clock YAMLs have not caught up.
+          3. A component repo changed under a moving \`ref: main\`, since every source uses refresh: always.
+
+          Re-run this job manually with the \`esphome_version\` input to confirm which release broke it.
+          EOF
+          )
+
+          EXISTING=$(gh issue list --state open --search "${TITLE} in:title" --json number --jq '.[0].number // empty')
+          if [ -n "${EXISTING}" ]; then
+            gh issue comment "${EXISTING}" --body "${BODY}"
+          else
+            gh issue create --title "${TITLE}" --body "${BODY}"
+          fi

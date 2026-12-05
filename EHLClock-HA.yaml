@@ -12,7 +12,7 @@ substitutions:
 #  friendly_name: "LED-Clock-303-HA"
   comment: "EHLClock-HA from Trip5"
   project_name: "Trip5.EspHomeLedClock-HA"
-  project_version: "2026.04.08"
+  project_version: "2026.12.05"
   waiting: "EHLC" # shows when waiting for time
 
   # Time zone must be POSIX format: (ie "KST-9" & "PST8PDT,M3.2.0/2:00:00,M11.1.0/2:00:00" & "AST4ADT,M3.2.0,M11.1.0")
@@ -20,7 +20,7 @@ substitutions:
   # If you need to make a custom POSIX format you can look here: https://developer.ibm.com/articles/au-aix-posix/)
   # or even better, use this POSIX Generator (courtesy of TopYuan): https://www.topyuan.top/posix
   time_zone: "AST4ADT,M3.2.0,M11.1.0"
-  # Alternate Time Zone here.  Must also be POSIX format - it would be good to keep the time zone matched to any language substitution being used (ie. Korean to match Korea Standard Time)
+  # Alternate Time Zone here.  Must also be POSIX format.
   time_zone_alt: "KST-9"
 
   # This is the sensor name from your Home Assistant configuration
@@ -71,15 +71,19 @@ substitutions:
 # 303 Clock: Uncomment next 1 line / only has 1 LED
 #  status_led_pin: GPIO2
 
-# The following are for the tunes played by the alarm through the passive piezo speaker / buzzer on the Sinilink clock - remove if not needed
-# You can check here: https://picaxe.com/rtttl-ringtones-for-tune-command/ or Search for "RTTTL tunes" to change the tunes
-# Sinilink XY-Clock: Keep next 6 lines (delete for others)
+# Sinilink XY-Clock: Keep next 12 lines (delete for others)
+  # The following are for the tunes played by the alarm through the passive piezo speaker / buzzer on the Sinilink clock - remove if not needed
+  # You can check here: https://picaxe.com/rtttl-ringtones-for-tune-command/ or Search for "RTTTL tunes" to change the tunes
+  # Here is a good previewer: https://rtttl.com/tools/player
+  # ESPHome uses strict RTTTL parsing: '<note><octave>[dot]' so if your tune is being cut short, check the notes with dots and fix as follows:
+  #         'a#.' -> 'a#5.'        'a.' -> 'a5.'        'c.7' -> 'c7.'        'g#.6' -> 'g#6.'
+  # The first two originals omit the octave so read 'o=?' at the front for the correct number to insert for the fix ('o=5' in the examples)
   tune1_name: "NokiaTune"
   tune1: "NokiaTune:d=4,o=5,b=225:8e6,8d6,f#,g#,8c#6,8b,d,e,8b,8a,c#,e,2a"
   tune2_name: "AxelF"
-  tune2: "AxelF:d=8,o=5,b=125:16g,16g,a#.,16g,16p,16g,c6,g,f,4g,d6.,16g,16p,16g,d#6,d6,a#,g,d6,g6,16g,16f,16p,16f,d,a#,2g,4p,16f6,d6,c6,a#,4g,a#.,16g,16p,16g,c6,g,f,4g,d6.,16g,16p,16g,d#6,d6,a#,g,d6,g6,16g,16f,16p,16f,d,a#,2g"
-  tune3_name: "Jeopardy"
-  tune3: "Jeopardy:d=4,o=6,b=125:c,f,c,f5,c,f,2c,c,f,c,f,a.,8g,8f,8e,8d,8c#,c,f,c,f5,c,f,2c,f.,8d,c,a#5,a5,g5,f5,p,d#,g#,d#,g#5,d#,g#,2d#,d#,g#,d#,g#,c.7,8a#,8g#,8g,8f,8e,d#,g#,d#,g#5,d#,g#,2d#,g#.,8f,d#,c#,c,p,a#5,p,g#.5,d#,g#"
+  tune2: "AxelF:d=8,o=5,b=125:16g,16g,a#5.,16g,16p,16g,c6,g,f,4g,d6.,16g,16p,16g,d#6,d6,a#,g,d6,g6,16g,16f,16p,16f,d,a#,2g,4p,16f6,d6,c6,a#,4g,a#5.,16g,16p,16g,c6,g,f,4g,d6.,16g,16p,16g,d#6,d6,a#,g,d6,g6,16g,16f,16p,16f,d,a#,2g"
+  tune3_name: "Jeopardy!"
+  tune3: "JeopardyFull:d=4,o=6,b=125:c,f,c,f5,c,f,2c,c,f,c,f,a6.,8g,8f,8e,8d,8c#,c,f,c,f5,c,f,2c,f6.,8d,c,a#5,a5,g5,f5,p,d#,g#,d#,g#5,d#,g#,2d#,d#,g#,d#,g#,c7.,8a#,8g#,8g,8f,8e,d#,g#,d#,g#5,d#,g#,2d#,g#6.,8f,d#,c#,c,a#5,g#5,p,c#,f#,c#,f#5,c#,f#,2c#,c#,f#,c#,f#,a#6.,8g#,8f#,8f,8d#,8d,c#,f#,c#,f#5,c#,f#,2c#,f#6.,8d#,c#,b5,a#5,g#5,2f#5"
 
 esphome:
   name: "${name}"
@@ -130,7 +134,7 @@ external_components:
       type: git
       url: https://github.com/trip5/esphome-tm1650
       ref: main
-    refresh: 60s
+    refresh: always
     components: [ tm1650 ]
 # Prefer a local source (only use one source)
 #  - source:
@@ -144,13 +148,28 @@ external_components:
 #      type: git
 #      url: https://github.com/trip5/esphome-ds1302
 #      ref: main
-#    refresh: 60s
+#    refresh: always
 #    components: [ ds1302 ]
+
+# Use Trip5's POSIX time zone component (shared with the other clocks)
+  - source:
+      type: git
+      url: https://github.com/trip5/esphome-posix-tz
+      ref: main
+    refresh: always
+    components: [ posix_tz ]
+
+posix_tz:
 
 time:
   - platform: sntp # use SNTP as a time source / do not use Home Assistant!
     id: my_time
     timezone: "${time_zone}"
+    # If set, the NTP server is changed at runtime so this block is the compile-time fallback
+    # On ESP8266 up to 3 are allowed but ESP32 allows only 1 so leaving this unset uses ESPHome defaults (0-2.pool.ntp.org)
+    # pool.ntp.org is arguably the best default since the server itself round-robins to the fastest server
+    servers:
+      - pool.ntp.org
     update_interval: 24h # This seems like the longest safe amount of time - actual configured update happens in interval section
 
 # Check if alarms need to be played (needs to be under whichever platform is my_time) - remove if alarms are not needed
@@ -197,34 +216,28 @@ script:
            - lambda: |-
                 if (id(use_ha_time_zones).state && !id(ha_time_zone).state.empty()) {
                   ESP_LOGI("info", "Set Time Zone (From HA)");
-                  id(my_time)->set_timezone(id(ha_time_zone).state.c_str());
-                  id(rtc_time)->set_timezone(id(ha_time_zone).state.c_str());
+                  posix_tz::set_timezone(id(ha_time_zone).state);
                 } else {
                   ESP_LOGI("info", "Set Time Zone (Internal)");
-                  id(my_time)->set_timezone("${time_zone}");
-                  id(rtc_time)->set_timezone("${time_zone}");
+                  posix_tz::set_timezone("${time_zone}");
                 }
-                //id(my_time)->call_setup(); // might be needed?
           else:
             - lambda: |-
                 if (id(use_ha_time_zones).state && !id(ha_time_zone_alt).state.empty()) {
                   ESP_LOGI("info", "Set Time Zone Alt (From HA)");
-                  id(my_time)->set_timezone(id(ha_time_zone_alt).state.c_str());
-                  id(rtc_time)->set_timezone(id(ha_time_zone_alt).state.c_str());
+                  posix_tz::set_timezone(id(ha_time_zone_alt).state);
                 } else {
                   ESP_LOGI("info", "Set Time Zone Alt (Internal)");
-                  id(my_time)->set_timezone("${time_zone_alt}");
-                  id(rtc_time)->set_timezone("${time_zone_alt}");
+                  posix_tz::set_timezone("${time_zone_alt}");
                 }
-                //id(my_time)->call_setup(); // might be needed?
 
 # Sinilink XY-Clock: Keep next 21 lines (delete for others) / The script that actually plays the alarms - if you want to add/subtract alarms or tunes, take a look at the nested 'if' states - copy/paste/edit as needed - remove if not needed
   - id: check_alarms
     mode: restart
     then:
       - lambda: |-
-          std::time_t tz1time = (id(my_time).now().timestamp);
-          std::tm *tz1time_astm = localtime(&tz1time);
+          std::tm tz1time_tm = id(my_time).now().to_c_tm();
+          std::tm *tz1time_astm = &tz1time_tm;
           int tzhr = tz1time_astm->tm_hour;
           int tzmin = tz1time_astm->tm_min;
           if (id(alarms_on).state == true && id(alarm1_hour).state == tzhr && id(alarm1_min).state == tzmin) {
@@ -248,16 +261,16 @@ api:
     key: !secret encryption_key
   reboot_timeout: 15min # 15min is default
   custom_services: true
-  services:
-# Sinilink XY-Clock: Keep next 6 lines (delete for others) / Only for Sinilink Clock or another that has a piezo speaker
-    - service: tune
+  actions:
+# Sinilink XY-Clock: Keep next 6 lines (delete for others) / preview tunes in HA
+    - action: tune
       variables:
         tune: string
       then:
         - rtttl.play:
             rtttl: !lambda 'return tune;'
 # This next section creates the Home Assistant services to allow messages to be displayed
-    - service: message
+    - action: message
       variables:
         message: string
         message_alive_time: int
@@ -316,7 +329,9 @@ logger:
 
 ota:
   platform: esphome
-  password: !secret ota_password
+  encryption:
+  # Prefer to use a password?  Uncomment/edit the next line and remove the above line
+  # password: !secret ota_password
   on_begin:
     then:
       - lambda: |-
@@ -435,6 +450,56 @@ text_sensor:
             ESP_LOGI("info", "HA Alternate Time Zone Override Set");
         - script.execute: set_timezone
 
+# Editable NTP server: empty restores ESPHome's defaults, invalid names are refused and reset
+text:
+  - platform: template
+    name: "NTP Server (Empty ⁄ unknown = pool.ntp.org)"
+    id: ntp_server
+    optimistic: true
+    min_length: 0
+    max_length: 31 # one hostname; the ESP8266 preference block is nearly full
+    mode: text
+    restore_value: true
+    initial_value: ""
+    on_value:
+      then:
+        - delay: 250ms # need the state to stick before acting on it
+        - lambda: |-
+            // Empty: ESPHome's default servers. A name that is not a hostname or an IPv4 address is
+            // rejected by the helper, so reset the entity to the default when that happens.
+            if (!posix_tz::set_ntp_server(x)) {
+              auto call = id(ntp_server).make_call();
+              call.set_value("");
+              call.perform();
+            }
+    entity_category: config
+    icon: mdi:server-network
+# Sinilink XY-Clock: Keep next 24 lines (delete for others) / Only for Sinilink Clock or another that has a piezo speaker to preview tunes
+  - platform: template
+    name: "Play Tune"
+    id: text_tune
+    min_length: 0
+    max_length: 255
+    mode: text
+    optimistic: true
+    restore_value: false
+    initial_value: ""
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: 'return !id(text_tune).state.empty();'
+            then:
+              - rtttl.play:
+                  rtttl: !lambda 'return id(text_tune).state;'
+              - delay: 250ms
+              - lambda: |-
+                  auto call = id(text_tune).make_call();
+                  call.set_value("");
+                  call.perform();
+    entity_category: diagnostic
+    icon: mdi:speaker
+
 sensor:
   - platform: wifi_signal
     name: "WiFi Signal Strength"
@@ -466,6 +531,7 @@ light:
     name: "LED"
     output: statusled
     internal: true
+    restore_mode: ALWAYS_OFF # no saved state: blinking while seeking Wi-Fi would write flash every flash_write_interval
 
 # Sinilink has 2 LEDs and this will remap the 2nd LED as a status LED but its blinking can be distracting so I've commented it out / 303 Clock can't use it
 #status_led:
@@ -695,8 +761,8 @@ display:
               id(message_alive_time_count) += 1;
             }
             static int blinking = false;
-            std::time_t tz1time = (id(my_time).now().timestamp);
-            std::tm *tz1time_astm = localtime(&tz1time);
+            std::tm tz1time_tm = id(my_time).now().to_c_tm();
+            std::tm *tz1time_astm = &tz1time_tm;
             // check if the date should be displayed
             if ((id(time_display_count) >= (id(time_display_time).state)) && (id(date_display_mode).state != false)) {
               id(date_display_count) += 1;
@@ -1017,10 +1083,12 @@ switch:
     restore_mode: RESTORE_DEFAULT_OFF
     optimistic: true
     turn_on_action:
-        - logger.log: "Alt Time Zone on"
+        - lambda: |-
+            ESP_LOGI("info", "Alt Time Zone On");
         - script.execute: set_timezone
     turn_off_action:
-        - logger.log: "Alt Time Zone off"
+        - lambda: |-
+            ESP_LOGI("info", "Alt Time Zone Off");
         - script.execute: set_timezone
     entity_category: config
     icon: mdi:airplane-clock

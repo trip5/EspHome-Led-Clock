@@ -49,8 +49,20 @@ jobs:
           echo "📋 Copying master files..."
           cp EHLClock.yaml generated_yamls/EHLClock.yaml
           cp EHLClock-HA.yaml generated_yamls/EHLClock-HA.yaml
+          # Derived hardware variants (for example the 303 Clock) are produced
+          # locally with yaml-derive.py and committed to the repo.  Any that are
+          # present are built here; a missing variant is not an error.
+          shopt -s nullglob
+          for derived in EHLClock-*.yaml; do
+            case "$derived" in
+              EHLClock-HA.yaml) continue ;;
+            esac
+            echo "📋 Copying derived variant: ${derived}"
+            cp "$derived" "generated_yamls/${derived}"
+          done
+          shopt -u nullglob
           echo "🔧 Removing: ssid name, ssid password, ap password, ota password, encryption key, changing time zone to GMT0..."
-          for base_file in generated_yamls/EHLClock.yaml generated_yamls/EHLClock-HA.yaml; do
+          for base_file in generated_yamls/*.yaml; do
             sed -i '/- ssid: !secret wifi_ssid/d' "$base_file"
             sed -i '/password: !secret wifi_password/d' "$base_file"
             sed -i '/password: !secret ap_password/d' "$base_file"
@@ -58,13 +70,7 @@ jobs:
             sed -i '/key: !secret encryption_key/d' "$base_file"
             sed -i '0,/time_zone: "[^"]*"/s//time_zone: "GMT0"/' "$base_file"
           done
-
-      - name: Generate hardware variants
-        run: |
-          echo "📝 Creating 303 Clock variants..."
-          python yaml-derive.py generated_yamls/EHLClock.yaml "303 Clock" generated_yamls/EHLClock-303.yaml
-          python yaml-derive.py generated_yamls/EHLClock-HA.yaml "303 Clock" generated_yamls/EHLClock-303-HA.yaml
-          echo "✅ Generated all firmware variants"
+          echo "📦 YAML files to build:"
           ls -la generated_yamls/
 
       - name: Validate YAML files
@@ -118,8 +124,10 @@ jobs:
           ls -la firmware/ || echo "No firmware directory created"
 
       - name: Create firmware manifests
+        id: manifests
         run: |
           echo "📝 Creating firmware manifests..."
+          VARIANT_LIST=""
           rm -rf docs/manifests
           mkdir -p docs/manifests
           for bin_file in $(ls -1 firmware/*.bin); do
@@ -175,6 +183,7 @@ jobs:
                 display_name="${filename%.bin}"
                 description="Firmware variant"
               fi
+              VARIANT_LIST="${VARIANT_LIST}- ${filename} - ${description}"$'\n'
               if [ "$FIRST" = "false" ]; then
                 echo "  ," >> docs/firmware-info.json
               fi
@@ -188,6 +197,13 @@ jobs:
           done
           echo '  ]' >> docs/firmware-info.json
           echo '}' >> docs/firmware-info.json
+          # Publish the list of binaries actually built, so the release notes can
+          # never advertise a variant that was not produced.
+          {
+            echo "variants<<VARIANT_LIST_EOF"
+            printf '%s' "$VARIANT_LIST"
+            echo "VARIANT_LIST_EOF"
+          } >> "$GITHUB_OUTPUT"
           echo "✅ Created firmware manifests and info"
 
       - name: Commit manifest files to docs
@@ -217,13 +233,9 @@ jobs:
           name: "${{ steps.get_version.outputs.tag }}"
           body: |
             Compiled firmware binaries for EspHome-Led-Clock.
-            
+
             **Available variants:**
-            - EHLClock.bin - Sinilink XY-Clock
-            - EHLClock-HA.bin - Sinilink XY-Clock with Home Assistant integration
-            - EHLClock-303.bin - 303WIFILC01 Clock
-            - EHLClock-303-HA.bin - 303WIFILC01 Clock with Home Assistant integration
-          
+            ${{ steps.manifests.outputs.variants }}
             You can download the firmware and flash yourself or you can use my [Web Installer](https://trip5.github.io/EspHome-Led-Clock/firmware.html).
 
             These firmwares can get Wi-Fi SSID and password through Improv via Serial or through the captive portal.

@@ -107,7 +107,7 @@ Time can be synced to the Internet at configurable intervals between 1 - 24 hour
 
 ### Alarms
 
-The clock can play alarms at configurable intervals. The Sinilink Clock has a piezo speaker, so it can play a Nokia-style tune. The 303 does not (so the file must be edited to remove a lot of lines... there are many notes in the YAML to make this easier).
+The clock can play alarms at configurable intervals. The Sinilink Clock has a piezo speaker, so it can play a Nokia-style tune. The 303 does not.
 
 Please note the default YAML has 2 alarms available and 3 tunes.  See below for more information regarding the ([speaker](#speaker-notes) for some useful links) and how to play tunes.
 
@@ -311,6 +311,7 @@ It's always best to fully erase and re-flash when upgrading the version of the f
 
 | Date       | Release Notes    |
 | ---------- | ---------------- |
+| 2026.12.05 | [`posix_tz`](https://github.com/trip5/esphome-posix-tz) component fixes POSIX and NTP changeability ([aquarat](https://github.com/aquarat) nudged me to do it) |
 | 2026.04.11 | Non-HA versions: ehDP component updated, Weather component updated and fixed (retries) |
 | 2026.04.08 | Non-HA versions: ehDP fixed, both time zones changeable in UI, Weather Temperature options added, Time Zone Offset completely removed (which affects all files) |
 | 2026.03.24 | Added ehDP to non-HA versions. Get [eh Device Scanner](https://github.com/trip5/eh-Device-Scanner) to use it. |
@@ -351,6 +352,17 @@ If you plan to build your own and want a speaker, get a passive one like the KY-
 About the Rtttl Buzzer: https://esphome.io/components/rtttl.html
 
 Some RTTTL tunes: https://picaxe.com/rtttl-ringtones-for-tune-command/
+
+Here is a good previewer: https://rtttl.com/tools/player
+
+ESPHome uses strict RTTTL parsing: '<note><octave>[dot]' so if your tune is being cut short, check the notes with dots and fix as follows:
+
+| Incorrect | Fix     | ... |
+| :-------: | :-----: | --- |
+| `a#.`     | `a#5.`  | octave omitted, read `o=?` at the front for the correct number to insert (this was `o=5`) |
+| `a.`      | `a5.`   | same |
+| `c.7`     | `c7.`   | dot on wrong side of octave |
+| `g#.6`    | `g#6.`  | same |
 
 ### TM1650 Display
 

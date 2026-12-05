@@ -10,7 +10,7 @@ substitutions:
   friendly_name: "LED-Clock-303"
   comment: "EHLClock from Trip5"
   project_name: "Trip5.EspHomeLedClock"
-  project_version: "2026.04.11"
+  project_version: "2026.12.05"
   waiting: "EHLC" # shows when waiting for time
 
   # Time zone must be POSIX format: (ie "KST-9" & "PST8PDT,M3.2.0/2:00:00,M11.1.0/2:00:00" & "AST4ADT,M3.2.0,M11.1.0")
@@ -18,6 +18,7 @@ substitutions:
   # If you need to make a custom POSIX format you can look here: https://developer.ibm.com/articles/au-aix-posix/)
   # or even better, use this POSIX Generator (courtesy of TopYuan): https://www.topyuan.top/posix
   time_zone: "AST4ADT,M3.2.0,M11.1.0"
+  # Alternate Time Zone here.  Must also be POSIX format.
   alt_time_zone: "KST-9"
 
 # Pins for I2C RTC are same for Sinilink and 303 Clocks
@@ -46,8 +47,7 @@ substitutions:
 
   status_led_pin: GPIO2
 
-# The following are for the tunes played by the alarm through the passive piezo speaker / buzzer on the Sinilink clock - remove if not needed
-# You can check here: https://picaxe.com/rtttl-ringtones-for-tune-command/ or Search for "RTTTL tunes" to change the tunes
+
 
 esphome:
   name: "${name}"
@@ -112,7 +112,7 @@ external_components:
       type: git
       url: https://github.com/trip5/esphome-tm1650
       ref: main
-    refresh: 60s
+    refresh: always
     components: [ tm1650 ]
 # Prefer a local source (only use one source)
 #  - source:
@@ -125,7 +125,7 @@ external_components:
       type: git
       url: https://github.com/trip5/esphome-ds1302
       ref: main
-    refresh: 60s
+    refresh: always
     components: [ ds1302 ]
 
 # Use Trip5's ehDP (eh Discovery Protocol) ESPHome Component
@@ -133,7 +133,7 @@ external_components:
       type: git
       url: https://github.com/trip5/ehDP
       ref: main
-    refresh: 60s
+    refresh: always
     components: [ ehdp ]
 
 # Use Trip5's ESPHome-Open-Meteo Component
@@ -141,8 +141,18 @@ external_components:
       type: git
       url: https://github.com/trip5/ESPHome-Open-Meteo
       ref: main
-    refresh: 60s
+    refresh: always
     components: [ open_meteo ]
+
+# Use Trip5's POSIX time zone component
+  - source:
+      type: git
+      url: https://github.com/trip5/esphome-posix-tz
+      ref: main
+    refresh: always
+    components: [ posix_tz ]
+
+posix_tz:
 
 ehdp:
   material_symbol: "0xe8b5" # Schedule (clock face)
@@ -163,6 +173,11 @@ time:
   - platform: sntp # use SNTP as a time source / do not use Home Assistant!
     id: my_time
     timezone: "${time_zone}"
+    # If set, the NTP server is changed at runtime so this block is the compile-time fallback
+    # On ESP8266 up to 3 are allowed but ESP32 allows only 1 so leaving this unset uses ESPHome defaults (0-2.pool.ntp.org)
+    # pool.ntp.org is arguably the best default since the server itself round-robins to the fastest server
+    servers:
+      - pool.ntp.org
     update_interval: 24h # This seems like the longest safe amount of time - actual configured update happens in interval section
 
 # Check if alarms need to be played (needs to be under whichever platform is my_time) - remove if alarms are not needed
@@ -193,16 +208,12 @@ script:
       - delay: 250ms # need states to stick before updating (helps prevent crashes, too)
       - lambda: |-
           if (id(tz_alt).state && !id(alt_timezone).state.empty()) {
-            id(my_time)->set_timezone(id(alt_timezone).state.c_str());
-            id(rtc_time)->set_timezone(id(alt_timezone).state.c_str());
+            posix_tz::set_timezone(id(alt_timezone).state);
           } else if (!id(main_timezone).state.empty()) {
-            id(my_time)->set_timezone(id(main_timezone).state.c_str());
-            id(rtc_time)->set_timezone(id(main_timezone).state.c_str());
+            posix_tz::set_timezone(id(main_timezone).state);
           } else {
-            id(my_time)->set_timezone(("${time_zone}"));
-            id(rtc_time)->set_timezone("$(time_zone}");
+            posix_tz::set_timezone("${time_zone}");
           }
-          //id(my_time)->call_setup(); // might be needed?
   - id: display_off_activate
     mode: restart
     then:
@@ -291,13 +302,15 @@ web_server:
   port: 80
   # ota: false # true by default
   include_internal: false # true will expose more than needed to the Web UI
-  version: 2 # version 3 is more efficient but cuts off many field names
-  # local: true # will download www.js and serve it directly from the clock (may break the Web UI)
+  version: 2 # version 3 uses more flash and cuts off many field names
+  local: true # will download www.js and serve it directly from the clock (may break the Web UI)
   log: false # disabling in the WebUI to save memory
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    encryption:
+    # Prefer to use a password?  Uncomment/edit the next line and remove the above line
+    # password: !secret ota_password
     on_begin:
       then:
         - lambda: |-
@@ -411,6 +424,7 @@ light:
     name: "LED"
     output: statusled
     internal: true
+    restore_mode: ALWAYS_OFF # no saved state: blinking while seeking Wi-Fi would write flash every flash_write_interval
 
 # Sinilink has 2 LEDs and this will remap the 2nd LED as a status LED but its blinking can be distracting so I've commented it out / 303 Clock can't use it
 #status_led:
@@ -567,8 +581,8 @@ display:
               id(message_alive_time_count) += 1;
             }
             static int blinking = false;
-            std::time_t tz1time = (id(my_time).now().timestamp);
-            std::tm *tz1time_astm = localtime(&tz1time);
+            std::tm tz1time_tm = id(my_time).now().to_c_tm();
+            std::tm *tz1time_astm = &tz1time_tm;
             // check if the date should be displayed
             if ((id(time_display_count) >= (id(time_display_time).state)) && (id(date_display_mode).state != false)) {
               id(date_display_count) += 1;
@@ -871,7 +885,7 @@ text:
     max_length: 35
     mode: text
     restore_value: true
-    initial_value: "${time_zone}"
+    initial_value: "${alt_time_zone}"
     on_value:
       then:
         - delay: 250ms
@@ -888,7 +902,28 @@ text:
     entity_category: config
     icon: mdi:clock
     disabled_by_default: true
-
+  - platform: template
+    name: "NTP Server (Empty ⁄ unknown = pool.ntp.org)"
+    id: ntp_server
+    optimistic: true
+    min_length: 0
+    max_length: 31 # one hostname; the ESP8266 preference block is nearly full
+    mode: text
+    restore_value: true
+    initial_value: ""
+    on_value:
+      then:
+        - delay: 250ms # need the state to stick before acting on it
+        - lambda: |-
+            // Empty: ESPHome's default servers. A name that is not a hostname or an IPv4 address is
+            // rejected by the helper, so reset the entity to the default when that happens.
+            if (!posix_tz::set_ntp_server(x)) {
+              auto call = id(ntp_server).make_call();
+              call.set_value("");
+              call.perform();
+            }
+    entity_category: config
+    icon: mdi:server-network
 
 button:
   - platform: template
@@ -1031,16 +1066,18 @@ switch:
     entity_category: config
     icon: mdi:wifi-off
   - platform: template
-    name: "Alt Time Zone On"
+    name: "Alternate Time"
     id: tz_alt
     restore_mode: RESTORE_DEFAULT_OFF
     optimistic: true
     turn_on_action:
         - lambda: |-
             ESP_LOGI("info", "Alt Time Zone On");
+        - script.execute: set_timezone
     turn_off_action:
         - lambda: |-
             ESP_LOGI("info", "Alt Time Zone Off");
+        - script.execute: set_timezone
     entity_category: config
     icon: mdi:airplane-clock
 # Weather Toggle Switches (the numbers)
