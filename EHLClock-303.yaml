@@ -391,6 +391,32 @@ text_sensor:
     entity_category: diagnostic
 
 sensor:
+  - platform: homeassistant
+    id: ha_latitude
+    entity_id: zone.home
+    attribute: latitude
+    internal: true
+    on_value:
+      then:
+        - lambda: |-
+            if (!std::isnan(x) && fabsf(x - id(latitude).state) > 0.00005f) {
+              auto call = id(latitude).make_call();
+              call.set_value(x);
+              call.perform();
+            }
+  - platform: homeassistant
+    id: ha_longitude
+    entity_id: zone.home
+    attribute: longitude
+    internal: true
+    on_value:
+      then:
+        - lambda: |-
+            if (!std::isnan(x) && fabsf(x - id(longitude).state) > 0.00005f) {
+              auto call = id(longitude).make_call();
+              call.set_value(x);
+              call.perform();
+            }
   - platform: wifi_signal
     name: "WiFi Signal Strength"
     id: wifisignal
@@ -989,6 +1015,22 @@ button:
             call.perform();
     entity_category: config
     icon: mdi:clock-alert
+  - platform: template
+    id: get_ha_location
+    name: "Weather Location from Home Assistant"
+    on_press:
+        - lambda: |-
+            ESP_LOGI("info", "Getting Home Assistant Location");
+            if (!std::isnan(id(ha_latitude).state) && !std::isnan(id(ha_longitude).state)) {
+              auto lat = id(latitude).make_call();
+              lat.set_value(id(ha_latitude).state);
+              lat.perform();
+              auto lon = id(longitude).make_call();
+              lon.set_value(id(ha_longitude).state);
+              lon.perform();
+            }
+    entity_category: config
+    icon: mdi:home-map-marker
 
 # Tune Buttons (edit as needed, verify the selector below matches the number available)
 
