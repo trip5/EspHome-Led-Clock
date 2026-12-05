@@ -54,10 +54,15 @@ jobs:
       - name: List root-level configurations
         id: list
         run: |
-          # secrets.yaml holds credentials, not a firmware configuration, so it is excluded.
-          # Anything else at the repo root is built, which means a committed derived variant
-          # needs no change here.
-          YAMLS=$(ls -1 *.yaml | grep -v '^secrets\.yaml$' | sed 's/\.yaml$//' | python -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          # Every firmware configuration is named *Clock*.yaml, so that is the inclusion rule:
+          # secrets.yaml, template.yaml (a Home Assistant package) and anything else at the root are
+          # skipped with no exclusion list to maintain.
+          YAMLS=$(ls -1 *Clock*.yaml 2>/dev/null | sed 's/\.yaml$//' \
+            | python -c 'import json,sys; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          if [ -z "${YAMLS}" ] || [ "${YAMLS}" = "[]" ]; then
+            echo "::error ::No *Clock*.yaml files found at the repository root."
+            exit 1
+          fi
           echo "yamls=${YAMLS}" >> "$GITHUB_OUTPUT"
           echo "Configurations: ${YAMLS}"
 
