@@ -464,6 +464,22 @@ text_sensor:
     entity_category: diagnostic
 
 sensor:
+  - platform: wifi_signal
+    name: "WiFi Signal Strength"
+    id: wifisignal
+    update_interval: 30s
+    unit_of_measurement: "dBm"
+    entity_category: "diagnostic"
+    icon: mdi:wifi
+    disabled_by_default: true
+  - platform: open_meteo
+    id: weather
+    temperature_c:
+      id: weather_temperature_c
+    temperature_f:
+      id: weather_temperature_f
+    update_timestamp:
+      id: weather_update_timestamp
   - platform: homeassistant
     id: ha_latitude
     entity_id: zone.home
@@ -490,22 +506,6 @@ sensor:
               call.set_value(x);
               call.perform();
             }
-  - platform: wifi_signal
-    name: "WiFi Signal Strength"
-    id: wifisignal
-    update_interval: 30s
-    unit_of_measurement: "dBm"
-    entity_category: "diagnostic"
-    icon: mdi:wifi
-    disabled_by_default: true
-  - platform: open_meteo
-    id: weather
-    temperature_c:
-      id: weather_temperature_c
-    temperature_f:
-      id: weather_temperature_f
-    update_timestamp:
-      id: weather_update_timestamp
 
 output:
   - platform: esp8266_pwm # ESP32 use platform: ledc
