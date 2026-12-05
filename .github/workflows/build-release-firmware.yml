@@ -26,6 +26,7 @@ jobs:
       - name: Install ESPHome
         run: |
           pip install esphome
+          esphome version # record what actually built this, since the version is not pinned
 
       - name: Get version tag
         id: get_version
@@ -61,12 +62,15 @@ jobs:
             cp "$derived" "generated_yamls/${derived}"
           done
           shopt -u nullglob
-          echo "🔧 Removing: ssid name, ssid password, ap password, ota password, encryption key, changing time zone to GMT0..."
+          echo "🔧 Removing: ssid name, ssid password, ap password, ota password, encryption blocks, changing time zone to GMT0..."
           for base_file in generated_yamls/*.yaml; do
             sed -i '/- ssid: !secret wifi_ssid/d' "$base_file"
             sed -i '/password: !secret wifi_password/d' "$base_file"
             sed -i '/password: !secret ap_password/d' "$base_file"
             sed -i '/password: !secret ota_password/d' "$base_file"
+            # Remove the encryption blocks whole: deleting only the key: line would leave an empty
+            # "encryption:" node, which the schema rejects.
+            sed -i '/^[[:space:]]*encryption:/d' "$base_file"
             sed -i '/key: !secret encryption_key/d' "$base_file"
             sed -i '0,/time_zone: "[^"]*"/s//time_zone: "GMT0"/' "$base_file"
           done

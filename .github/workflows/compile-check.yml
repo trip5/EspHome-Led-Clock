@@ -92,12 +92,19 @@ jobs:
         run: |
           mkdir -p build
           cp "${{ matrix.yaml }}.yaml" build/
-          {
-            echo 'wifi_ssid: "ci"'
-            echo 'wifi_password: "ci-password"'
-            echo 'ap_password: "ci-password"'
-            echo "encryption_key: \"$(head -c 32 /dev/urandom | base64)\""
-          } > build/secrets.yaml
+          # Dummy secrets derived from the configuration itself, so adding a !secret to a clock can
+          # never break this workflow with "not found in secrets". encryption_key is the only one
+          # that must be real base64; everything else only has to be a non-empty string.
+          grep -oh '!secret [A-Za-z0-9_]*' "build/${{ matrix.yaml }}.yaml" \
+            | sed 's/!secret //' | sort -u \
+            | while read -r name; do
+                if [ "$name" = "encryption_key" ]; then
+                  echo "$name: \"$(head -c 32 /dev/urandom | base64)\""
+                else
+                  echo "$name: \"ci-$name\""
+                fi
+              done > build/secrets.yaml
+          cat build/secrets.yaml
 
       - uses: actions/cache@v4
         with:
