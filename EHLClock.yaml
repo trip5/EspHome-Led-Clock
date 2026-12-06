@@ -21,7 +21,7 @@ substitutions:
   # or even better, use this POSIX Generator (courtesy of TopYuan): https://www.topyuan.top/posix
   time_zone: "AST4ADT,M3.2.0,M11.1.0"
   # Alternate Time Zone here.  Must also be POSIX format.
-  alt_time_zone: "KST-9"
+  time_zone_alt: "KST-9"
 
 # Pins for I2C RTC are same for Sinilink and 303 Clocks
   scl_pin: GPIO12
@@ -992,7 +992,7 @@ text:
     max_length: 35
     mode: text
     restore_value: true
-    initial_value: "${alt_time_zone}"
+    initial_value: "${time_zone_alt}"
     on_value:
       then:
         - delay: 250ms
@@ -1114,12 +1114,12 @@ button:
     icon: mdi:clock-alert
   - platform: template
     id: reset_alt_timezone_text
-    name: "Alt Time Zone Reset to ${alt_time_zone}"
+    name: "Alt Time Zone Reset to ${time_zone_alt}"
     on_press:
       then:
         - lambda: |-
             auto call = id(alt_timezone).make_call();
-            call.set_value("${alt_time_zone}");
+            call.set_value("${time_zone_alt}");
             call.perform();
     entity_category: config
     icon: mdi:clock-alert

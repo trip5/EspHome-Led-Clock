@@ -311,6 +311,7 @@ It's always best to fully erase and re-flash when upgrading the version of the f
 
 | Date       | Release Notes    |
 | ---------- | ---------------- |
+| 2026.12.06 | Minor fixes to code |
 | 2026.12.05 | [`posix_tz`](https://github.com/trip5/esphome-posix-tz) component fixes POSIX and NTP changeability - thanks, [aquarat](https://github.com/aquarat) for the nudge! |
 | 2026.04.11 | Non-HA versions: ehDP component updated, Weather component updated and fixed (retries) |
 | 2026.04.08 | Non-HA versions: ehDP fixed, both time zones changeable in UI, Weather Temperature options added, Time Zone Offset completely removed (which affects all files) |
